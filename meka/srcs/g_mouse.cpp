@@ -4,6 +4,7 @@
 //-----------------------------------------------------------------------------
 
 #include "shared.h"
+#include "video.h"
 
 //-----------------------------------------------------------------------------
 // Functions
@@ -48,8 +49,13 @@ void    gui_update_mouse()
     gui.mouse.y_prev = gui.mouse.y;
     gui.mouse.buttons_prev = gui.mouse.buttons;
 
-    gui.mouse.x = g_mouse_state.x;
-    gui.mouse.y = g_mouse_state.y;
+    if (g_env.state == MEKA_STATE_GUI)
+        Video_GuiScreenPosToPos(g_mouse_state.x, g_mouse_state.y, &gui.mouse.x, &gui.mouse.y);
+    else
+    {
+        gui.mouse.x = g_mouse_state.x;
+        gui.mouse.y = g_mouse_state.y;
+    }
     gui.mouse.buttons = g_mouse_state.buttons;
     // Msg(MSGT_DEBUG, "gui_mouse_button = %d", mouse_b);
 

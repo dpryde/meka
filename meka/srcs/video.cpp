@@ -57,7 +57,30 @@ void    Video_Init()
     g_video.driver                      = 1;
     g_video.refresh_rate_requested      = 0;
     g_video.display_mode_current_index  = 0;
+    g_video.gui_scale                   = 1.0f;
+    g_video.gui_offset_x                = 0;
+    g_video.gui_offset_y                = 0;
     fs_out                              = NULL;
+}
+
+static void Video_UpdateGuiTransform()
+{
+    if (g_video.res_x <= 0 || g_video.res_y <= 0)
+    {
+        g_video.gui_scale = 1.0f;
+        g_video.gui_offset_x = 0;
+        g_video.gui_offset_y = 0;
+        return;
+    }
+
+    const float scale_x = (float)g_video.res_x / (float)GUI_LOGICAL_WIDTH;
+    const float scale_y = (float)g_video.res_y / (float)GUI_LOGICAL_HEIGHT;
+    g_video.gui_scale = MIN(scale_x, scale_y);
+    if (g_video.gui_scale <= 0.0f)
+        g_video.gui_scale = 1.0f;
+
+    g_video.gui_offset_x = (g_video.res_x - (int)(GUI_LOGICAL_WIDTH * g_video.gui_scale)) / 2;
+    g_video.gui_offset_y = (g_video.res_y - (int)(GUI_LOGICAL_HEIGHT * g_video.gui_scale)) / 2;
 }
 
 void Video_DestroyVideoBuffers()
@@ -168,6 +191,7 @@ static int Video_ChangeVideoMode(t_video_driver* driver, int w, int h, bool full
     g_video.res_x = w;
     g_video.res_y = h;
     g_video.refresh_rate_requested = refresh_rate;
+    Video_UpdateGuiTransform();
     Video_GameMode_UpdateBounds();
 
     // Window title
@@ -183,6 +207,41 @@ void    Video_GameMode_UpdateBounds()
 {
     // Compute game area position to be centered on the screen
     Blit_Fullscreen_UpdateBounds();
+}
+
+static bool g_video_gui_resolution_change_pending = false;
+
+void    Video_RequestGuiResolution(int w, int h)
+{
+    g_config.video_mode_gui_res_x = w;
+    g_config.video_mode_gui_res_y = h;
+    g_video_gui_resolution_change_pending = true;
+}
+
+static void Video_ApplyPendingGuiResolution()
+{
+    if (!g_video_gui_resolution_change_pending)
+        return;
+
+    g_video_gui_resolution_change_pending = false;
+    if (g_env.state != MEKA_STATE_GUI)
+        return;
+
+    Video_ChangeVideoMode(g_config.video_driver, g_config.video_mode_gui_res_x, g_config.video_mode_gui_res_y, g_config.video_fullscreen, g_config.video_mode_gui_refresh_rate, TRUE);
+    gui.info.must_redraw = TRUE;
+}
+
+void    Video_GuiScreenPosToPos(int screen_x, int screen_y, int* gui_x, int* gui_y)
+{
+    if (g_video.gui_scale <= 0.0f)
+    {
+        *gui_x = screen_x;
+        *gui_y = screen_y;
+        return;
+    }
+
+    *gui_x = (int)((screen_x - g_video.gui_offset_x) / g_video.gui_scale);
+    *gui_y = (int)((screen_y - g_video.gui_offset_y) / g_video.gui_scale);
 }
 
 void    Video_GameMode_ScreenPosToEmulatedPos(int screen_x, int screen_y, int* pemu_x, int* pemu_y, bool clamp)
@@ -413,6 +472,7 @@ void    Video_RefreshScreen()
 {
     PROFILE_STEP("Video_RefreshScreen()");
 
+    Video_ApplyPendingGuiResolution();
     Screenbuffer_ReleaseLock();
     PROFILE_STEP("Screenbuffer_ReleaseLock()");
 

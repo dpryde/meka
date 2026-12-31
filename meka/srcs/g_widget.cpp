@@ -49,6 +49,16 @@ struct t_widget_data_checkbox
     void                        (*callback)(t_widget*);
 } ;
 
+struct t_widget_data_dropdown
+{
+    t_font_id                   font_id;
+    char **                     labels;
+    int                         count;
+    int *                       pvalue;
+    t_widget_callback           callback;
+    int                         scroll;
+};
+
 struct t_widget_data_textbox_line
 {
     const ALLEGRO_COLOR *       pcolor;
@@ -90,6 +100,9 @@ struct t_widget_data_inputbox
 //-----------------------------------------------------------------------------
 
 static t_widget *  widget_new(t_gui_box *box, t_widget_type type, const t_frame *frame);
+
+static t_widget *  g_widget_dropdown_open = NULL;
+static bool        g_widget_dropdown_click_consumed = false;
 
 void    widget_button_destroy(t_widget* w);
 
@@ -582,6 +595,230 @@ void        widget_checkbox_set_pvalue(t_widget *w, bool *pvalue)
 {
     t_widget_data_checkbox* wd = (t_widget_data_checkbox*)w->data;
     wd->pvalue = pvalue;
+}
+
+//-----------------------------------------------------------------------------
+
+struct t_widget_dropdown_geometry
+{
+    int x, y;
+    int width, height;
+    int item_height;
+    int first;
+    int visible;
+};
+
+static void widget_dropdown_get_geometry(t_widget* w, t_widget_dropdown_geometry* g)
+{
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+
+    g->item_height = Font_Height(wd->font_id) + 4;
+    int label_width = 0;
+    for (int i = 0; i < wd->count; i++)
+        label_width = MAX(label_width, Font_TextWidth(wd->font_id, wd->labels[i]));
+    g->width = MAX(w->frame.size.x, label_width + 16);
+
+    const int field_x = w->box->frame.pos.x + w->frame.pos.x;
+    const int field_y = w->box->frame.pos.y + w->frame.pos.y;
+    const int field_h = w->frame.size.y;
+    const int total_height = wd->count * g->item_height;
+    const int screen_top = gui.info.bars_height + 2;
+    const int screen_bottom = gui.info.screen.y - 2;
+    const int space_below = MAX(0, screen_bottom - (field_y + field_h));
+    const int space_above = MAX(0, field_y - screen_top);
+
+    bool open_above = false;
+    int available;
+    if (total_height <= space_below)
+        available = space_below;
+    else if (total_height <= space_above)
+    {
+        open_above = true;
+        available = space_above;
+    }
+    else if (space_above > space_below)
+    {
+        open_above = true;
+        available = space_above;
+    }
+    else
+        available = space_below;
+
+    g->visible = MIN(wd->count, available / g->item_height);
+    if (wd->count > 0 && g->visible < 1)
+        g->visible = 1;
+    if (g->visible > wd->count)
+        g->visible = wd->count;
+
+    if (wd->scroll > wd->count - g->visible)
+        wd->scroll = wd->count - g->visible;
+    if (wd->scroll < 0)
+        wd->scroll = 0;
+    g->first = wd->scroll;
+
+    g->height = g->visible * g->item_height;
+    g->x = Clamp<int>(field_x, 2, MAX(2, gui.info.screen.x - g->width - 2));
+    g->y = open_above ? field_y - g->height : field_y + field_h;
+}
+
+static void widget_dropdown_destroy(t_widget* w)
+{
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    if (g_widget_dropdown_open == w)
+        g_widget_dropdown_open = NULL;
+    for (int i = 0; i < wd->count; i++)
+        free(wd->labels[i]);
+    free(wd->labels);
+}
+
+t_widget *  widget_dropdown_add(t_gui_box *box, const t_frame *frame, t_font_id font_id, const char * const *labels, int count, int *pvalue, t_widget_callback callback)
+{
+    t_widget* w = widget_new(box, WIDGET_TYPE_DROPDOWN, frame);
+    widget_set_mouse_buttons_mask(w, 1);
+
+    w->destroy_func = widget_dropdown_destroy;
+    w->redraw_func = widget_dropdown_redraw;
+    w->update_func = widget_dropdown_update;
+
+    w->data = malloc(sizeof(t_widget_data_dropdown));
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    wd->font_id = font_id;
+    wd->count = count;
+    wd->labels = (char**)calloc(count, sizeof(char*));
+    for (int i = 0; i < count; i++)
+        wd->labels[i] = strdup(labels[i]);
+    wd->pvalue = pvalue;
+    wd->callback = callback;
+    wd->scroll = 0;
+
+    return w;
+}
+
+int         widget_dropdown_get_value(t_widget* w)
+{
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    return wd->pvalue ? *wd->pvalue : -1;
+}
+
+void        widget_dropdown_update(t_widget* w)
+{
+    if (g_widget_dropdown_click_consumed)
+    {
+        g_widget_dropdown_click_consumed = false;
+        return;
+    }
+    if (g_widget_dropdown_open == w)
+        return;
+
+    if ((w->mouse_action & WIDGET_MOUSE_ACTION_CLICK) && (w->mouse_buttons & w->mouse_buttons_mask) && !(w->mouse_buttons_previous & w->mouse_buttons_mask))
+    {
+        t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+        wd->scroll = 0;
+        g_widget_dropdown_open = w;
+    }
+}
+
+void        widget_dropdown_redraw(t_widget* w)
+{
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    const t_frame* frame = &w->frame;
+    const bool active = (g_widget_dropdown_open == w);
+
+    ALLEGRO_COLOR bg_color = (active || w->highlight) ? COLOR_SKIN_WIDGET_GENERIC_SELECTION : COLOR_SKIN_WIDGET_GENERIC_BACKGROUND;
+    al_set_target_bitmap(w->box->gfx_buffer);
+    al_draw_filled_rectangle(frame->pos.x + 2, frame->pos.y + 2, frame->pos.x + frame->size.x - 1, frame->pos.y + frame->size.y - 1, bg_color);
+    if (Font_Height(wd->font_id) > 11)
+        gui_rect(LOOK_ROUND, frame->pos.x, frame->pos.y, frame->pos.x + frame->size.x, frame->pos.y + frame->size.y, COLOR_SKIN_WIDGET_GENERIC_BORDER);
+    else
+        gui_rect(LOOK_THIN, frame->pos.x, frame->pos.y, frame->pos.x + frame->size.x, frame->pos.y + frame->size.y, COLOR_SKIN_WIDGET_GENERIC_BORDER);
+
+    const int value = (wd->pvalue && *wd->pvalue >= 0 && *wd->pvalue < wd->count) ? *wd->pvalue : 0;
+    if (wd->count > 0)
+        Font_Print(wd->font_id, wd->labels[value], frame->pos.x + 4, frame->pos.y + ((frame->size.y - Font_Height(wd->font_id)) / 2) + 1, COLOR_SKIN_WIDGET_GENERIC_TEXT);
+
+    const float ax = (float)(frame->pos.x + frame->size.x - 12);
+    const float ay = (float)(frame->pos.y + frame->size.y / 2 - 2);
+    al_draw_filled_triangle(ax, ay, ax + 8, ay, ax + 4, ay + 5, COLOR_SKIN_WIDGET_GENERIC_TEXT);
+}
+
+void        widgets_dropdowns_update()
+{
+    g_widget_dropdown_click_consumed = false;
+
+    if (g_widget_dropdown_open == NULL)
+        return;
+
+    t_widget* w = g_widget_dropdown_open;
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    if (!w->enabled || !(w->box->flags & GUI_BOX_FLAGS_ACTIVE))
+    {
+        g_widget_dropdown_open = NULL;
+        return;
+    }
+
+    if (gui.mouse.wheel_rel != 0)
+        wd->scroll -= gui.mouse.wheel_rel;
+
+    t_widget_dropdown_geometry g;
+    widget_dropdown_get_geometry(w, &g);
+
+    const bool clicked = (gui.mouse.buttons & 1) && !(gui.mouse.buttons_prev & 1);
+    if (clicked)
+    {
+        int new_value = -1;
+        if (gui.mouse.x >= g.x && gui.mouse.x < g.x + g.width && gui.mouse.y >= g.y && gui.mouse.y < g.y + g.height)
+        {
+            const int row = (gui.mouse.y - g.y) / g.item_height;
+            if (row >= 0 && row < g.visible)
+                new_value = g.first + row;
+        }
+
+        g_widget_dropdown_open = NULL;
+        g_widget_dropdown_click_consumed = true;
+        gui.mouse.focus = GUI_FOCUS_WIDGET;
+        gui.mouse.focus_box = w->box;
+        gui.mouse.focus_widget = w;
+
+        if (new_value >= 0 && new_value < wd->count)
+        {
+            if (wd->pvalue)
+                *wd->pvalue = new_value;
+            if (wd->callback)
+                wd->callback(w);
+        }
+        return;
+    }
+
+    gui.mouse.focus = GUI_FOCUS_WIDGET;
+    gui.mouse.focus_box = w->box;
+    gui.mouse.focus_widget = w;
+}
+
+void        widgets_dropdowns_redraw()
+{
+    if (g_widget_dropdown_open == NULL)
+        return;
+
+    t_widget* w = g_widget_dropdown_open;
+    t_widget_data_dropdown* wd = (t_widget_data_dropdown*)w->data;
+    t_widget_dropdown_geometry g;
+    widget_dropdown_get_geometry(w, &g);
+    if (g.visible <= 0)
+        return;
+
+    al_set_target_bitmap(gui_buffer);
+    al_draw_filled_rectangle(g.x, g.y, g.x + g.width, g.y + g.height, COLOR_SKIN_MENU_BACKGROUND);
+    al_draw_rectangle(g.x + 0.5f, g.y + 0.5f, g.x + g.width - 0.5f, g.y + g.height - 0.5f, COLOR_SKIN_MENU_BORDER, 1.0f);
+
+    for (int i = 0; i < g.visible; i++)
+    {
+        const int item_index = g.first + i;
+        const int item_y = g.y + i * g.item_height;
+        const bool hover = (gui.mouse.x >= g.x && gui.mouse.x < g.x + g.width && gui.mouse.y >= item_y && gui.mouse.y < item_y + g.item_height);
+        if (hover)
+            al_draw_filled_rectangle(g.x + 1, item_y, g.x + g.width - 1, item_y + g.item_height, COLOR_SKIN_MENU_SELECTION);
+        Font_Print(wd->font_id, wd->labels[item_index], g.x + 6, item_y + 2, COLOR_SKIN_MENU_TEXT);
+    }
 }
 
 //-----------------------------------------------------------------------------

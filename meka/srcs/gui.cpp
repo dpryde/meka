@@ -158,6 +158,9 @@ void    gui_draw()
     // Redraw menus on top of the desktop
     gui_redraw_menus();
 
+    // Dropdown popups are drawn above menus and boxes
+    widgets_dropdowns_redraw();
+
     // Update applets that comes after the redraw
     gui_update_applets_after_redraw();
 

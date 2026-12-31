@@ -15,6 +15,7 @@ enum t_widget_type
     WIDGET_TYPE_CHECKBOX,
     WIDGET_TYPE_TEXTBOX,
     WIDGET_TYPE_INPUTBOX,
+    WIDGET_TYPE_DROPDOWN,
 };
 
 enum t_widget_content_type
@@ -127,6 +128,15 @@ t_widget *  widget_checkbox_add                     (t_gui_box *box, const t_fra
 void        widget_checkbox_update                  (t_widget* w);
 void        widget_checkbox_redraw                  (t_widget* w);
 void        widget_checkbox_set_pvalue              (t_widget* w, bool *pvalue);
+//-----------------------------------------------------------------------------
+
+// Widget: drop down ----------------------------------------------------------
+t_widget *  widget_dropdown_add                  (t_gui_box *box, const t_frame *frame, t_font_id font_id, const char * const *labels, int count, int *pvalue, t_widget_callback callback);
+void        widget_dropdown_update               (t_widget* w);
+void        widget_dropdown_redraw               (t_widget* w);
+int         widget_dropdown_get_value            (t_widget* w);
+void        widgets_dropdowns_update             ();
+void        widgets_dropdowns_redraw             ();
 //-----------------------------------------------------------------------------
 
 // Widget: text box -----------------------------------------------------------

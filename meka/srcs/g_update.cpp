@@ -89,6 +89,9 @@ void    gui_update()
     // Skins update
     Skins_Update();
 
+    // Dropdowns consume clicks before menus and boxes
+    widgets_dropdowns_update();
+
     // Menus update
     // Note: must be done before updating applets
     gui_update_menus();

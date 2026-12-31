@@ -25,6 +25,8 @@ struct t_video
     int     game_area_x2, game_area_y2;
     std::vector<t_video_mode>   display_modes;
     int                         display_mode_current_index;
+    float                       gui_scale;
+    int                         gui_offset_x, gui_offset_y;
 };
 
 struct t_video_driver
@@ -51,6 +53,8 @@ void    Video_EnumerateDisplayModes();
 int     Video_FindClosestDisplayMode(int w, int h, int refresh_rate);
 
 void    Video_GameMode_UpdateBounds();
+void    Video_RequestGuiResolution(int w, int h);
+void    Video_GuiScreenPosToPos(int screen_x, int screen_y, int* gui_x, int* gui_y);
 void    Video_GameMode_ScreenPosToEmulatedPos(int screen_x, int screen_y, int* pemu_x, int* pemu_y, bool clamp);
 void    Video_GameMode_EmulatedPosToScreenPos(int emu_x, int emu_y, int* pscreen_x, int* pscreen_y, bool clamp);
 void    Video_GameMode_GetScreenCenterPos(int* pscreen_x, int* pscreen_y);

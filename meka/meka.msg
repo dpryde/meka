@@ -465,6 +465,7 @@ Msg_Options_Load_Close                  = "Close file browser after loading a ga
 Msg_Options_Load_FullScreen             = "Switch to fullscreen mode after loading a game."
 Msg_Options_FullScreen_Messages         = "Show messages in fullscreen mode."
 Msg_Options_GUI_VSync                   = "Wait for VSync in interface mode."
+Msg_Options_GUI_Resolution              = "Interface resolution."
 Msg_Options_Capture_Crop_Align          = "Crop and align screen captures to 8x8 boundaries."
 Msg_Options_NES_Enable                  = "Mario is not a fat plumber."
 Msg_Options_GUI_GameWindowScale         = "Game window size: %d%%"

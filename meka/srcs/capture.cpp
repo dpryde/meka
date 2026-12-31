@@ -132,8 +132,8 @@ static void     Capture_Screen()
         // GUI mode
         x_start = 0;
         y_start = 0;
-        x_len = g_config.video_mode_gui_res_x;
-        y_len = g_config.video_mode_gui_res_y;
+        x_len = al_get_bitmap_width(gui_buffer);
+        y_len = al_get_bitmap_height(gui_buffer);
         source = gui_buffer;
     }
     else
