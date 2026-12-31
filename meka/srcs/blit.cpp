@@ -339,11 +339,17 @@ void    Blit_GUI()
         PROFILE_STEP("gui_vsync");
     }
 
-    // Blit
+    // Blit the logical GUI buffer scaled and centered in the physical window
     ALLEGRO_BITMAP* backbuffer = al_get_backbuffer(g_display);
     al_set_target_bitmap(backbuffer);
-    al_draw_bitmap(gui_buffer, 0, 0, 0x0000);
-    PROFILE_STEP("al_draw_bitmap()");
+    al_clear_to_color(COLOR_BLACK);
+    const int dst_w = (int)(GUI_LOGICAL_WIDTH * g_video.gui_scale);
+    const int dst_h = (int)(GUI_LOGICAL_HEIGHT * g_video.gui_scale);
+    if (g_video.gui_scale == 1.0f && g_video.gui_offset_x == 0 && g_video.gui_offset_y == 0)
+        al_draw_bitmap(gui_buffer, 0, 0, 0x0000);
+    else
+        al_draw_scaled_bitmap(gui_buffer, 0, 0, GUI_LOGICAL_WIDTH, GUI_LOGICAL_HEIGHT, g_video.gui_offset_x, g_video.gui_offset_y, dst_w, dst_h, 0x0000);
+    PROFILE_STEP("al_draw_scaled_bitmap()");
 
     al_flip_display();
     PROFILE_STEP("al_flip_display");

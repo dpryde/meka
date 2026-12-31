@@ -48,8 +48,8 @@ void    GUI_Init()
     gui.boxes = NULL;
     gui.boxes_count = 0;
 
-    gui.info.screen.x = g_config.video_mode_gui_res_x;
-    gui.info.screen.y = g_config.video_mode_gui_res_y;
+    gui.info.screen.x = GUI_LOGICAL_WIDTH;
+    gui.info.screen.y = GUI_LOGICAL_HEIGHT;
     GUI_CreateVideoBuffers();
     Skins_StartupFadeIn();
 
@@ -71,8 +71,8 @@ void    GUI_Init()
 void    GUI_SetupNewVideoMode()
 {
     gui.info.must_redraw = TRUE;
-    gui.info.screen.x = g_config.video_mode_gui_res_x;
-    gui.info.screen.y = g_config.video_mode_gui_res_y;
+    gui.info.screen.x = GUI_LOGICAL_WIDTH;
+    gui.info.screen.y = GUI_LOGICAL_HEIGHT;
     GUI_CreateVideoBuffers();
 
     Skins_StartupFadeIn();
@@ -111,14 +111,14 @@ void    GUI_CreateVideoBuffers()
     // Setup buffers
     al_set_new_bitmap_flags(ALLEGRO_VIDEO_BITMAP | ALLEGRO_NO_PRESERVE_TEXTURE);
     al_set_new_bitmap_format(g_config.video_gui_format_request);
-    gui_buffer = al_create_bitmap(gui.info.screen.x, gui.info.screen.x);
+    gui_buffer = al_create_bitmap(gui.info.screen.x, gui.info.screen.y);
     al_set_target_bitmap(gui_buffer);
     al_clear_to_color(COLOR_BLACK);
     g_gui_buffer_format = al_get_bitmap_format(gui_buffer);
 
     al_set_new_bitmap_flags(ALLEGRO_VIDEO_BITMAP | ALLEGRO_NO_PRESERVE_TEXTURE);
     al_set_new_bitmap_format(g_config.video_gui_format_request);
-    gui_background = al_create_bitmap(gui.info.screen.x, gui.info.screen.x);
+    gui_background = al_create_bitmap(gui.info.screen.x, gui.info.screen.y);
 
     Skins_Background_Redraw();
 

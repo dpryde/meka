@@ -385,8 +385,12 @@ void    Inputs_Sources_Update()
     //Video_GameMode_GetScreenCenterPos(&screen_center_x, &screen_center_y);
     //const int mouse_mx_unbounded = g_mouse_state.x - screen_center_x;
     //const int mouse_my_unbounded = g_mouse_state.y - screen_center_y;
-    const int mouse_mx_unbounded = g_mouse_state.x - gui.mouse.x_prev;
-    const int mouse_my_unbounded = g_mouse_state.y - gui.mouse.y_prev;
+    int mouse_screen_x = g_mouse_state.x;
+    int mouse_screen_y = g_mouse_state.y;
+    if (g_env.state == MEKA_STATE_GUI)
+        Video_GuiScreenPosToPos(mouse_screen_x, mouse_screen_y, &mouse_screen_x, &mouse_screen_y);
+    const int mouse_mx_unbounded = mouse_screen_x - gui.mouse.x_prev;
+    const int mouse_my_unbounded = mouse_screen_y - gui.mouse.y_prev;
 
     // Recenter and clamp in range
     Inputs_UpdateMouseRange();
@@ -493,8 +497,10 @@ void    Inputs_Sources_Update()
                 {
                     // Compute distance to first GUI game box
                     // FIXME: this sucks
-                    int x = g_mouse_state.x - gamebox_instance->frame.pos.x;
-                    int y = g_mouse_state.y - gamebox_instance->frame.pos.y;
+                    int mouse_gui_x, mouse_gui_y;
+                    Video_GuiScreenPosToPos(g_mouse_state.x, g_mouse_state.y, &mouse_gui_x, &mouse_gui_y);
+                    int x = mouse_gui_x - gamebox_instance->frame.pos.x;
+                    int y = mouse_gui_y - gamebox_instance->frame.pos.y;
                     if (x < 0 || y < 0 || x >= gamebox_instance->frame.size.x || y >= gamebox_instance->frame.size.y)
                         disable_mouse_button = true;
                     if (x < 0) x = 0;

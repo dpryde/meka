@@ -333,6 +333,7 @@ enum
     MSG_Options_Load_FullScreen,
     MSG_Options_FullScreen_Messages,
     MSG_Options_GUI_VSync,
+    MSG_Options_GUI_Resolution,
     MSG_Options_Capture_Crop_Align,
     MSG_Options_NES_Enable,
     MSG_Options_GUI_GameWindowScale,
